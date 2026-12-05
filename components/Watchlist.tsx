@@ -8,6 +8,9 @@ import DeleteConfirmModal from "./DeleteConfirmModal";
 import SuggestionsModal from "./SuggestionsModal";
 import type { WatchEntry, ListTab, Platform, Suggestion } from "@/lib/types";
 
+// Suggestions are turned off for now. Set to true to turn the ✨ Suggest button back on.
+const SUGGESTIONS_ENABLED = false;
+
 const TABS: { id: ListTab; label: string }[] = [
   { id: "man", label: "The Man" },
   { id: "woman", label: "The Woman" },
@@ -105,8 +108,9 @@ export default function Watchlist() {
           <div className="flex gap-2">
             <button
               onClick={() => setShowSuggestions(true)}
-              className="rounded-xl bg-gray-800 px-4 py-2 text-sm font-medium text-gray-200 hover:bg-gray-700 transition-colors"
-              title="Get movie and series suggestions based on this list"
+              disabled={!SUGGESTIONS_ENABLED}
+              className="rounded-xl bg-gray-800 px-4 py-2 text-sm font-medium text-gray-200 hover:bg-gray-700 transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-gray-800"
+              title={SUGGESTIONS_ENABLED ? "Get movie and series suggestions based on this list" : "Suggestions are coming soon"}
             >
               ✨ Suggest
             </button>
@@ -208,7 +212,7 @@ export default function Watchlist() {
         />
       )}
 
-      {showSuggestions && (
+      {SUGGESTIONS_ENABLED && showSuggestions && (
         <SuggestionsModal
           activeList={activeTab}
           listLabel={TABS.find((t) => t.id === activeTab)!.label}
