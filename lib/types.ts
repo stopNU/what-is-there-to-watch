@@ -26,3 +26,16 @@ export interface WatchEntry {
   list: ListTab;
   addedAt: string;
 }
+
+export type SuggestionTypeFilter = EntryType | "all";
+
+export interface Suggestion {
+  title: string;
+  year?: number;
+  type: EntryType;
+  reason: string;
+  similarTo: string[];
+  imdbUrl?: string;
+  posterUrl?: string;
+  imdbRating?: number;
+}
