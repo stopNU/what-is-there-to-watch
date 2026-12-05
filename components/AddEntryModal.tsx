@@ -1,27 +1,43 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { PLATFORMS } from "@/lib/types";
 import { PLATFORM_META } from "@/lib/platformMeta";
 import type { WatchEntry, ListTab, EntryType, Platform } from "@/lib/types";
 
+interface ImdbData {
+  posterUrl?: string | null;
+  imdbRating?: number | null;
+  title?: string | null;
+  type?: EntryType | null;
+}
+
 interface Props {
   activeList: ListTab;
   editEntry?: WatchEntry;
+  prefill?: Partial<Omit<WatchEntry, "id" | "addedAt">>;
   onAdd: (entry: Omit<WatchEntry, "id" | "addedAt">) => Promise<void>;
   onEdit: (entry: WatchEntry) => Promise<void>;
   onClose: () => void;
 }
 
-export default function AddEntryModal({ activeList, editEntry, onAdd, onEdit, onClose }: Props) {
-  const [name, setName] = useState(editEntry?.name ?? "");
-  const [type, setType] = useState<EntryType>(editEntry?.type ?? "series");
+export default function AddEntryModal({ activeList, editEntry, prefill, onAdd, onEdit, onClose }: Props) {
+  const [name, setName] = useState(editEntry?.name ?? prefill?.name ?? "");
+  const nameRef = useRef(name);
+  const [type, setType] = useState<EntryType>(editEntry?.type ?? prefill?.type ?? "series");
   const [season, setSeason] = useState(editEntry?.season?.toString() ?? "");
   const [platforms, setPlatforms] = useState<Platform[]>(editEntry?.platforms ?? []);
   const [imdbRating, setImdbRating] = useState(editEntry?.imdbRating?.toString() ?? "");
-  const [imdbUrl, setImdbUrl] = useState(editEntry?.imdbUrl ?? "");
-  const [list, setList] = useState<ListTab>(editEntry?.list ?? activeList);
+  const [imdbUrl, setImdbUrl] = useState(editEntry?.imdbUrl ?? prefill?.imdbUrl ?? "");
+  const imdbUrlRef = useRef(imdbUrl);
+  const [list, setList] = useState<ListTab>(editEntry?.list ?? prefill?.list ?? activeList);
   const [saving, setSaving] = useState(false);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [lookupFailed, setLookupFailed] = useState(false);
+  const lookupTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lookupCache = useRef<{ url: string; data: ImdbData } | null>(null);
+  // The title we filled in automatically, so a later link can replace it but a typed title is kept.
+  const autoName = useRef<string | null>(null);
 
   const isEdit = !!editEntry;
 
@@ -31,9 +47,52 @@ export default function AddEntryModal({ activeList, editEntry, onAdd, onEdit, on
     );
   }
 
-  async function fetchImdbData(url: string) {
+  function updateName(value: string) {
+    nameRef.current = value;
+    setName(value);
+  }
+
+  async function fetchImdbData(url: string): Promise<ImdbData> {
+    if (lookupCache.current?.url === url) return lookupCache.current.data;
     const res = await fetch(`/api/fetch-poster?imdbUrl=${encodeURIComponent(url)}`);
-    return res.json();
+    const data: ImdbData = await res.json();
+    lookupCache.current = { url, data };
+    return data;
+  }
+
+  async function lookUpImdb(url: string) {
+    setLookingUp(true);
+    setLookupFailed(false);
+    try {
+      const data = await fetchImdbData(url);
+      // Ignore the answer if the link changed while we were waiting.
+      if (imdbUrlRef.current.trim() !== url) return;
+      if (!data.title) {
+        setLookupFailed(true);
+        return;
+      }
+      const current = nameRef.current;
+      if (current.trim() === "" || current === autoName.current) {
+        autoName.current = data.title;
+        updateName(data.title);
+      }
+      if (data.type) setType(data.type);
+    } catch {
+      setLookupFailed(true);
+    } finally {
+      setLookingUp(false);
+    }
+  }
+
+  function handleImdbUrlChange(value: string) {
+    setImdbUrl(value);
+    imdbUrlRef.current = value;
+    setLookupFailed(false);
+    if (lookupTimer.current) clearTimeout(lookupTimer.current);
+    const url = value.trim();
+    if (/title\/tt\d+/.test(url) && url !== editEntry?.imdbUrl) {
+      lookupTimer.current = setTimeout(() => lookUpImdb(url), 300);
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -88,14 +147,29 @@ export default function AddEntryModal({ activeList, editEntry, onAdd, onEdit, on
         </h2>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
+            <label className="mb-1 block text-sm text-gray-400">IMDB URL</label>
+            <input
+              type="url"
+              className="w-full rounded-lg bg-gray-800 px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder="Paste an IMDB link to fill in the title"
+              value={imdbUrl}
+              onChange={(e) => handleImdbUrlChange(e.target.value)}
+              autoFocus={!editEntry && !prefill?.name}
+            />
+            {lookingUp && <p className="mt-1 text-xs text-gray-500">Looking up title…</p>}
+            {lookupFailed && (
+              <p className="mt-1 text-xs text-amber-400">Couldn&apos;t find that title on IMDB. Enter it manually.</p>
+            )}
+          </div>
+
+          <div>
             <label className="mb-1 block text-sm text-gray-400">Title</label>
             <input
               className="w-full rounded-lg bg-gray-800 px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               placeholder="e.g. Breaking Bad"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => updateName(e.target.value)}
               required
-              autoFocus
             />
           </div>
 
@@ -158,17 +232,6 @@ export default function AddEntryModal({ activeList, editEntry, onAdd, onEdit, on
                 );
               })}
             </div>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm text-gray-400">IMDB URL</label>
-            <input
-              type="url"
-              className="w-full rounded-lg bg-gray-800 px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              placeholder="https://www.imdb.com/title/tt..."
-              value={imdbUrl}
-              onChange={(e) => setImdbUrl(e.target.value)}
-            />
           </div>
 
           {!imdbUrl.trim() && (

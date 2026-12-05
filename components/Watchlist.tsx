@@ -5,7 +5,8 @@ import AddEntryModal from "./AddEntryModal";
 import EntryCard from "./EntryCard";
 import PlatformFilter from "./PlatformFilter";
 import DeleteConfirmModal from "./DeleteConfirmModal";
-import type { WatchEntry, ListTab, Platform } from "@/lib/types";
+import SuggestionsModal from "./SuggestionsModal";
+import type { WatchEntry, ListTab, Platform, Suggestion } from "@/lib/types";
 
 const TABS: { id: ListTab; label: string }[] = [
   { id: "man", label: "The Man" },
@@ -18,6 +19,8 @@ export default function Watchlist() {
   const [activeTab, setActiveTab] = useState<ListTab>("shared");
   const [showModal, setShowModal] = useState(false);
   const [editEntry, setEditEntry] = useState<WatchEntry | undefined>();
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [prefill, setPrefill] = useState<Partial<Omit<WatchEntry, "id" | "addedAt">> | undefined>();
   const [deleteEntry, setDeleteEntry] = useState<WatchEntry | undefined>();
   const [filterPlatform, setFilterPlatform] = useState<Platform | "all">("all");
   const [loading, setLoading] = useState(true);
@@ -68,6 +71,10 @@ export default function Watchlist() {
     }
   }
 
+  function handleAddSuggestion(s: Suggestion) {
+    setPrefill({ name: s.title, type: s.type, imdbUrl: s.imdbUrl, list: activeTab });
+  }
+
   async function handleDelete(id: string) {
     await fetch("/api/entries", {
       method: "DELETE",
@@ -95,12 +102,21 @@ export default function Watchlist() {
           <h1 className="text-2xl font-bold tracking-tight">
             What is there to watch?
           </h1>
-          <button
-            onClick={() => setShowModal(true)}
-            className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium hover:bg-indigo-500 transition-colors"
-          >
-            + Add
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setShowSuggestions(true)}
+              className="rounded-xl bg-gray-800 px-4 py-2 text-sm font-medium text-gray-200 hover:bg-gray-700 transition-colors"
+              title="Get movie and series suggestions based on this list"
+            >
+              ✨ Suggest
+            </button>
+            <button
+              onClick={() => setShowModal(true)}
+              className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium hover:bg-indigo-500 transition-colors"
+            >
+              + Add
+            </button>
+          </div>
         </div>
 
         {/* Tabs */}
@@ -192,13 +208,24 @@ export default function Watchlist() {
         />
       )}
 
-      {(showModal || editEntry) && (
+      {showSuggestions && (
+        <SuggestionsModal
+          activeList={activeTab}
+          listLabel={TABS.find((t) => t.id === activeTab)!.label}
+          addedTitles={new Set(entries.map((e) => e.name.toLowerCase()))}
+          onAdd={handleAddSuggestion}
+          onClose={() => setShowSuggestions(false)}
+        />
+      )}
+
+      {(showModal || editEntry || prefill) && (
         <AddEntryModal
           activeList={activeTab}
           editEntry={editEntry}
+          prefill={prefill}
           onAdd={handleAdd}
           onEdit={handleEdit}
-          onClose={() => { setShowModal(false); setEditEntry(undefined); }}
+          onClose={() => { setShowModal(false); setEditEntry(undefined); setPrefill(undefined); }}
         />
       )}
     </div>

@@ -23,7 +23,9 @@ export async function GET(request: Request) {
     const data = await res.json();
     const posterUrl = data.Poster && data.Poster !== "N/A" ? data.Poster : null;
     const imdbRating = data.imdbRating && data.imdbRating !== "N/A" ? parseFloat(data.imdbRating) : null;
-    return NextResponse.json({ posterUrl, imdbRating });
+    const title = data.Response === "True" && data.Title ? data.Title : null;
+    const type = data.Type === "series" || data.Type === "movie" ? data.Type : null;
+    return NextResponse.json({ posterUrl, imdbRating, title, type });
   } catch (err) {
     console.error("fetch-poster error:", err);
     return NextResponse.json({ posterUrl: null });

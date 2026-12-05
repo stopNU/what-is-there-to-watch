@@ -1,3 +1,15 @@
+# What is there to watch?
+
+A shared watchlist for movies and series.
+
+## Environment variables
+
+| Variable | Used for |
+|---|---|
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Upstash Redis, where the watchlist is stored |
+| `OMDB_API_KEY` | Posters, IMDB ratings, and filling in the title from a pasted IMDB link |
+| `ANTHROPIC_API_KEY` | The ✨ Suggest button: Claude recommends movies and series based on the current list (get a key at https://platform.claude.com) |
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
